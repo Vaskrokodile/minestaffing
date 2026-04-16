@@ -1,0 +1,32 @@
+name: Bug report
+about: Report something that isn't working correctly
+title: "[Bug] "
+labels: bug
+assignees: ''
+
+## Description
+<!-- A clear description of the bug -->
+
+## Steps to Reproduce
+<!-- The exact steps to trigger the bug -->
+1. 
+2. 
+3. 
+
+## Expected Behavior
+<!-- What you expected to happen -->
+
+## Actual Behavior
+<!-- What actually happened -->
+
+## Environment
+- OS: <!-- e.g. Windows 11, Ubuntu 22.04 -->
+- Dashboard version: <!-- e.g. commit hash or 'latest' -->
+- Plugin version: <!-- e.g. MineTox-1.0.0.jar -->
+- Discord Bot version: <!-- e.g. 'latest' -->
+
+## Screenshots
+<!-- If applicable, add screenshots to help explain the problem -->
+
+## Additional Context
+<!-- Any other context about the problem -->

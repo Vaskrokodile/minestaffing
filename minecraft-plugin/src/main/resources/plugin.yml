@@ -1,0 +1,33 @@
+name: MineTox
+version: ${version}
+main: dev.minetox.MineToxPlugin
+api-version: '1.20'
+author: MineTox Team
+description: Connects your Minecraft server to the MineTox dashboard for real-time monitoring
+
+commands:
+  minetox:
+    description: MineTox admin commands
+    usage: /<command> [reload|status|flush]
+    permission: minetox.admin
+  mtlink:
+    description: Link your Minecraft account to Discord
+    usage: /<command> [code]
+    permission: minetox.link
+
+permissions:
+  minetox.*:
+    description: All MineTox permissions
+    default: op
+    children:
+      minetox.admin: true
+      minetox.link: true
+  minetox.admin:
+    description: Admin access (reload, flush, etc.)
+    default: op
+  minetox.link:
+    description: Link Discord account
+    default: true
+  minetox.staff:
+    description: Staff duty tracking
+    default: false

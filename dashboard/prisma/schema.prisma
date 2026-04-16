@@ -1,0 +1,408 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ─── Multi-Tenant Organization ───────────────────────────────────────
+
+model Tenant {
+  id             String    @id @default(cuid())
+  name           String
+  slug           String    @unique
+  plan           String    @default("PRO")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  members        UserTenant[]
+  servers        Server[]
+  staff          StaffMember[]
+  players        Player[]
+  punishments    Punishment[]
+  antiCheatFlags AntiCheatFlag[]
+  chatLogs       ChatLog[]
+  commandLogs    CommandLog[]
+  sessions       PlayerSession[]
+  blockActivity  BlockActivity[]
+  serverHealth   ServerHealth[]
+  discordLinks   DiscordLink[]
+  invites        Invite[]
+  alerts         Alert[]
+  apiKeys        ApiKey[]
+  statusPage     StatusPage?
+
+  @@map("tenants")
+}
+
+// Plan enum removed for SQLite (stored as String)
+
+// ─── Users & Auth ────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  passwordHash  String
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenants       UserTenant[]
+
+  @@map("users")
+}
+
+model UserTenant {
+  id       String   @id @default(cuid())
+  userId   String
+  tenantId String
+  role     String   @default("VIEWER")
+  joinedAt DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tenantId])
+  @@map("user_tenants")
+}
+
+// TeamRole enum removed for SQLite (stored as String)
+
+model Invite {
+  id        String    @id @default(cuid())
+  tenantId  String
+  email     String
+  role      String    @default("VIEWER")
+  token     String    @unique
+  used      Boolean   @default(false)
+  expiresAt DateTime
+  createdAt DateTime  @default(now())
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("invites")
+}
+
+// ─── Servers ─────────────────────────────────────────────────────────
+
+model Server {
+  id             String         @id @default(cuid())
+  tenantId       String
+  name           String
+  identifier     String         @unique
+  serverType     String    @default("PAPER")
+  host           String?
+  port           Int            @default(25565)
+  isOnline       Boolean        @default(false)
+  lastHeartbeat  DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  punishments    Punishment[]
+  antiCheatFlags AntiCheatFlag[]
+  chatLogs       ChatLog[]
+  commandLogs    CommandLog[]
+  sessions       PlayerSession[]
+  blockActivity  BlockActivity[]
+  serverHealth   ServerHealth[]
+  staffSessions  StaffDutySession[]
+
+  @@unique([tenantId, name])
+  @@map("servers")
+}
+
+// ServerType enum removed for SQLite (stored as String)
+
+// ─── Staff ───────────────────────────────────────────────────────────
+
+model StaffMember {
+  id              String            @id @default(cuid())
+  tenantId        String
+  uuid            String
+  username        String
+  isOnline        Boolean           @default(false)
+  isAfk           Boolean           @default(false)
+  lastSeen        DateTime          @default(now())
+  luckPermsGroup  String?
+  performanceScore Float            @default(0)
+  addedAt         DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  tenant          Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  dutySessions    StaffDutySession[]
+  issuedPunishments Punishment[]    @relation("StaffPunishments")
+
+  @@unique([tenantId, uuid])
+  @@map("staff_members")
+}
+
+model StaffDutySession {
+  id          String      @id @default(cuid())
+  staffId     String
+  serverId    String
+  loginAt     DateTime
+  logoutAt    DateTime?
+  duration    Int?        // seconds
+  wasAfk      Boolean     @default(false)
+
+  staff       StaffMember @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  server      Server      @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@map("staff_duty_sessions")
+}
+
+// ─── Players ─────────────────────────────────────────────────────────
+
+model Player {
+  id              String         @id @default(cuid())
+  tenantId        String
+  uuid            String
+  username        String
+  ip              String?
+  lastSeen        DateTime       @default(now())
+  firstSeen       DateTime       @default(now())
+  isOnline        Boolean        @default(false)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  punishments     Punishment[]
+  antiCheatFlags  AntiCheatFlag[]
+  chatLogs        ChatLog[]
+  commandLogs     CommandLog[]
+  sessions        PlayerSession[]
+  blockActivity   BlockActivity[]
+  discordLinks    DiscordLink[]
+
+  @@unique([tenantId, uuid])
+  @@map("players")
+}
+
+// ─── Punishments ─────────────────────────────────────────────────────
+
+model Punishment {
+  id              String          @id @default(cuid())
+  tenantId        String
+  serverId        String
+  playerId        String
+  staffId         String?
+  type            String
+  reason          String?
+  duration        Int?            // seconds, null = permanent
+  issuedAt        DateTime        @default(now())
+  expiresAt       DateTime?
+  revokedAt       DateTime?
+  revokedBy       String?         // staff uuid
+  revokeReason    String?
+  source          String?         // plugin source: litebans, advancedban, etc.
+  sourceId        String?         // id from source plugin
+
+  tenant          Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  server          Server          @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  player          Player          @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  staff           StaffMember?    @relation("StaffPunishments", fields: [staffId], references: [id], onDelete: SetNull)
+
+  @@index([playerId, issuedAt])
+  @@index([staffId, issuedAt])
+  @@index([tenantId, type])
+  @@map("punishments")
+}
+
+// PunishmentType enum removed for SQLite (stored as String)
+
+// ─── Anti-Cheat Flags ────────────────────────────────────────────────
+
+model AntiCheatFlag {
+  id          String       @id @default(cuid())
+  tenantId    String
+  serverId    String
+  playerId    String
+  engine      String       // grim, vulcan, matrix, etc.
+  checkName   String
+  violationLevel Float
+  details     String?
+  createdAt   DateTime     @default(now())
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  server      Server       @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  player      Player       @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, createdAt])
+  @@index([tenantId, engine])
+  @@index([tenantId, createdAt])
+  @@map("anti_cheat_flags")
+}
+
+// ─── Chat & Command Logs ────────────────────────────────────────────
+
+model ChatLog {
+  id          String   @id @default(cuid())
+  tenantId    String
+  serverId    String
+  playerId    String
+  message     String
+  isCancelled Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  server      Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, createdAt])
+  @@index([tenantId, createdAt])
+  @@map("chat_logs")
+}
+
+model CommandLog {
+  id          String   @id @default(cuid())
+  tenantId    String
+  serverId    String
+  playerId    String
+  command     String
+  isCancelled Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  server      Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, createdAt])
+  @@index([tenantId, createdAt])
+  @@map("command_logs")
+}
+
+// ─── Player Sessions ────────────────────────────────────────────────
+
+model PlayerSession {
+  id          String   @id @default(cuid())
+  tenantId    String
+  serverId    String
+  playerId    String
+  loginAt     DateTime
+  logoutAt    DateTime?
+  duration    Int?     // seconds
+  ip          String?
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  server      Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, loginAt])
+  @@map("player_sessions")
+}
+
+// ─── Block Activity (CoreProtect) ───────────────────────────────────
+
+model BlockActivity {
+  id          String          @id @default(cuid())
+  tenantId    String
+  serverId    String
+  playerId    String
+  action      String
+  blockType   String
+  x           Int
+  y           Int
+  z           Int
+  world       String
+  rolledBack  Boolean         @default(false)
+  createdAt   DateTime        @default(now())
+
+  tenant      Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  server      Server          @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  player      Player          @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, createdAt])
+  @@map("block_activity")
+}
+
+// BlockActionType enum removed for SQLite (stored as String)
+
+// ─── Server Health ───────────────────────────────────────────────────
+
+model ServerHealth {
+  id          String   @id @default(cuid())
+  tenantId    String
+  serverId    String
+  tps         Float
+  memoryUsed  Int      // MB
+  memoryMax   Int      // MB
+  playerCount Int
+  recordedAt  DateTime @default(now())
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  server      Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([serverId, recordedAt])
+  @@map("server_health")
+}
+
+// ─── Alerts ──────────────────────────────────────────────────────────
+
+model Alert {
+  id          String      @id @default(cuid())
+  tenantId    String
+  serverId    String?
+  type        String
+  message     String
+  isRead      Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@map("alerts")
+}
+
+// AlertType enum removed for SQLite (stored as String)
+
+// ─── Discord Integration ────────────────────────────────────────────
+
+model DiscordLink {
+  id              String   @id @default(cuid())
+  tenantId        String
+  playerId        String
+  discordId       String
+  discordUsername  String
+  linkedAt        DateTime @default(now())
+
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  player          Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, discordId])
+  @@map("discord_links")
+}
+
+// ─── API Keys ────────────────────────────────────────────────────────
+
+model ApiKey {
+  id        String   @id @default(cuid())
+  tenantId  String
+  key       String   @unique
+  name      String
+  createdAt DateTime @default(now())
+  lastUsed  DateTime?
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("api_keys")
+}
+
+// ─── Status Page ────────────────────────────────────────────────────
+
+model StatusPage {
+  id          String   @id @default(cuid())
+  tenantId    String   @unique
+  slug        String   @unique
+  isPublic    Boolean  @default(true)
+  message     String?
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("status_pages")
+}

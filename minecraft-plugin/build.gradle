@@ -1,0 +1,40 @@
+plugins {
+    id 'java-library'
+    id 'io.papermc.paperweight.userdev' version '1.5.13' apply false
+    id 'com.github.johnrengelman.shadow' version '8.1.1' apply false
+}
+
+allprojects {
+    group = 'dev.minetox'
+    version = '1.0.0'
+
+    repositories {
+        mavenCentral()
+        maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+    }
+}
+
+subprojects {
+    apply plugin: 'java-library'
+    apply plugin: 'com.github.johnrengelman.shadow'
+
+    java {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    tasks.withType(JavaCompile) {
+        options.encoding = 'UTF-8'
+    }
+
+    shadowJar {
+        archiveBaseName.set('MineTox')
+        archiveClassifier.set('')
+        relocate 'org.apache.http', 'minetox.lib.http'
+        relocate 'org.slf4j', 'minetox.lib.slf4j'
+    }
+
+    build {
+        dependsOn shadowJar
+    }
+}

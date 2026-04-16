@@ -1,0 +1,43 @@
+# MineTox Plugin Configuration
+# Generated automatically on first run
+# Docs: https://minetox.dev/docs/plugin
+
+# ─── Dashboard Connection ────────────────────────────────────────────────────
+# The base URL of your MineTox dashboard (no trailing slash)
+api-url: 'http://localhost:3000'
+
+# Your API key from the MineTox dashboard (Settings > API Keys)
+api-key: ''
+
+# ─── Data Collection ────────────────────────────────────────────────────────
+# How often (in seconds) to send server health data to the dashboard
+heartbeat-interval-seconds: 60
+
+# Number of events to batch before sending to the API
+# Higher = fewer API calls, but more data loss on restart
+batch-size: 50
+
+# ─── Debug ──────────────────────────────────────────────────────────────────
+# Enable verbose logging for troubleshooting
+debug: false
+
+# ─── Event Logging ─────────────────────────────────────────────────────────
+# Enable/disable specific event types
+logging:
+  # Log player chat messages
+  chat: true
+  # Log player commands
+  commands: true
+  # Log punishments (kicks, bans)
+  punishments: true
+  # Log staff duty sessions (join/leave of staff members)
+  staff-duty: true
+
+# ─── Staff Detection ────────────────────────────────────────────────────────
+# Permission nodes that mark a player as "staff"
+# Used for duty tracking and performance monitoring
+staff-permissions:
+  - 'minetox.staff'
+  - 'minetox.mod'
+  - 'minetox.admin'
+  - 'minetox.helper'

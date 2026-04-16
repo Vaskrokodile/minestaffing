@@ -1,0 +1,14 @@
+name: Documentation
+about: Improve or fix documentation
+title: "[Docs] "
+labels: documentation
+assignees: ''
+
+## What needs to change?
+<!-- Which documentation file or section needs updating? -->
+
+## What should it say instead?
+<!-- The corrected or improved content -->
+
+## Additional Context
+<!-- Any other context -->
