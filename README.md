@@ -142,6 +142,8 @@ Full documentation is available in the [`docs/`](docs/) directory:
 - [Deployment](docs/deployment.md) — Production deployment guide
 - [Configuration](docs/configuration.md) — All configuration options
 
+> 💡 A browsable version of these docs is also available on the **GitHub Wiki** — click the "Wiki" tab at the top of the repo.
+
 ---
 
 ## Contributing
